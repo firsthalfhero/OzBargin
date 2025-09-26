@@ -241,7 +241,7 @@ class TestConfigurationManager:
         config_data = {
             "rss_feeds": [],  # Empty feeds now allowed
             "user_criteria": {
-                "prompt_template_path": "prompts/deal_evaluator.txt",
+                "prompt_template": "prompts/deal_evaluator.txt",
                 "max_price": 500.0,
                 "min_discount_percentage": 20.0,
                 "categories": ["Electronics"],
