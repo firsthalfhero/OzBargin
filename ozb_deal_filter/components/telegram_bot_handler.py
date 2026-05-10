@@ -36,7 +36,11 @@ class TelegramBotHandler:
     """Handles Telegram bot operations including message polling and command processing."""
 
     def __init__(
-        self, bot_token: str, authorized_users: List[str], command_processor=None
+        self,
+        bot_token: str,
+        authorized_users: List[str],
+        command_processor=None,
+        criteria_command_processor=None,
     ):
         """
         Initialize Telegram bot handler.
@@ -45,10 +49,12 @@ class TelegramBotHandler:
             bot_token: Telegram bot token
             authorized_users: List of authorized user IDs
             command_processor: Command processor instance
+            criteria_command_processor: Criteria command processor instance
         """
         self.bot_token = bot_token
         self.authorized_users = authorized_users
         self.command_processor = command_processor
+        self.criteria_command_processor = criteria_command_processor
 
         # Initialize bot and application
         self.bot = Bot(token=bot_token)
@@ -85,6 +91,7 @@ class TelegramBotHandler:
         )
         self.application.add_handler(CommandHandler("help", self._handle_help))
         self.application.add_handler(CommandHandler("start", self._handle_start))
+        self.application.add_handler(CommandHandler("criteria", self._handle_criteria))
 
         # Message handler for non-command messages
         self.application.add_handler(
@@ -174,6 +181,52 @@ class TelegramBotHandler:
         """Handle /help command."""
         await self._process_command(update, "help", context.args or [])
 
+    async def _handle_criteria(
+        self, update: Update, context: ContextTypes.DEFAULT_TYPE
+    ) -> None:
+        """Handle /criteria command."""
+        try:
+            if not update.effective_user or not update.effective_chat:
+                logger.warning("Received criteria update without user or chat info")
+                return
+
+            user_id = str(update.effective_user.id)
+            chat_id = str(update.effective_chat.id)
+
+            auth_result = await self.authorizer.is_authorized(user_id)
+            if not auth_result.authorized:
+                await self.send_response(chat_id, f"❌ {auth_result.reason}")
+                return
+
+            if not self.criteria_command_processor:
+                await self.send_response(
+                    chat_id, "❌ Criteria command processor not available"
+                )
+                return
+
+            raw_text = update.message.text if update.message else ""
+            args = raw_text.split()[1:] if raw_text.startswith("/") else []
+
+            bot_command = BotCommand(
+                command="criteria",
+                args=args,
+                user_id=user_id,
+                chat_id=chat_id,
+                raw_text=raw_text,
+            )
+
+            result = await self.criteria_command_processor.process_command(bot_command)
+            await self.send_response(chat_id, result.message)
+
+        except Exception as e:
+            logger.error(f"Error processing criteria command: {e}")
+            chat_id = (
+                str(update.effective_chat.id) if update.effective_chat else "unknown"
+            )
+            await self.send_response(
+                chat_id, "❌ An error occurred processing your criteria command"
+            )
+
     async def _handle_message(
         self, update: Update, context: ContextTypes.DEFAULT_TYPE
     ) -> None:
@@ -200,6 +253,7 @@ Available commands:
 • `/remove_feed <url>` - Remove an RSS feed
 • `/list_feeds` - Show all active feeds
 • `/feed_status` - Get feed monitoring status
+• `/criteria` - View or update your user criteria
 • `/help` - Show this help message
 
 Example:

@@ -6,6 +6,7 @@ deal parsing, LLM evaluation, filtering, and message dispatching.
 """
 
 from .authenticity_assessor import AuthenticityAssessor
+from .criteria_command_processor import CriteriaCommandProcessor
 from .filter_engine import FilterEngine, PriceFilter
 from .git_agent import GitAgent
 from .llm_evaluator import APILLMClient, LLMEvaluator, LLMProvider, LocalLLMClient
@@ -21,4 +22,5 @@ __all__ = [
     "GitAgent",
     "FilterEngine",
     "PriceFilter",
+    "CriteriaCommandProcessor",
 ]

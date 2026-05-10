@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .components.alert_formatter import AlertFormatter
+from .components.criteria_command_processor import CriteriaCommandProcessor
 from .components.deal_parser import DealParser
 from .components.feed_command_processor import FeedCommandProcessor
 from .components.llm_evaluator import LLMEvaluator
@@ -96,6 +97,7 @@ class ApplicationOrchestrator:
         # Telegram components
         self._telegram_bot_handler: Optional[ITelegramBotHandler] = None
         self._feed_command_processor: Optional[IFeedCommandProcessor] = None
+        self._criteria_command_processor: Optional[CriteriaCommandProcessor] = None
         self._dynamic_feed_manager: Optional[IDynamicFeedManager] = None
 
         # System state
@@ -317,11 +319,19 @@ class ApplicationOrchestrator:
             self._component_health["feed_command_processor"] = True
             self.logger.info("Feed command processor initialized")
 
+            # Initialize criteria command processor
+            self._criteria_command_processor = CriteriaCommandProcessor(
+                config_manager=self._config_manager
+            )
+            self._component_health["criteria_command_processor"] = True
+            self.logger.info("Criteria command processor initialized")
+
             # Initialize Telegram bot handler
             self._telegram_bot_handler = TelegramBotHandler(
                 bot_token=self._config.telegram_bot.bot_token,
                 authorized_users=self._config.telegram_bot.authorized_users,
                 command_processor=self._feed_command_processor,
+                criteria_command_processor=self._criteria_command_processor,
             )
 
             # Test bot connection
@@ -344,6 +354,7 @@ class ApplicationOrchestrator:
                 {
                     "telegram_bot_handler": False,
                     "feed_command_processor": False,
+                    "criteria_command_processor": False,
                     "dynamic_feed_manager": False,
                 }
             )

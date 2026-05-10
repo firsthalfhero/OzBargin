@@ -56,3 +56,6 @@ logs/seen_deals.json
 
 # screenshots
 screenshots/*
+
+# remove the logs
+*log.*

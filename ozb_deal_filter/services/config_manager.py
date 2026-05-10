@@ -3,7 +3,10 @@ Configuration management system for the OzBargain Deal Filter.
 """
 
 import json
+import logging
 import os
+import shutil
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 import yaml
@@ -15,6 +18,8 @@ from ..models.config import (
     MessagingPlatformConfig,
     UserCriteria,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ConfigurationManager(IConfigurationManager):
@@ -341,3 +346,81 @@ class ConfigurationManager(IConfigurationManager):
         Reload configuration without restart (protocol interface method).
         """
         self.reload_if_changed()
+
+    def update_user_criteria(self, new_criteria: UserCriteria) -> bool:
+        """
+        Update user criteria and persist to config file.
+
+        Args:
+            new_criteria: New UserCriteria object
+
+        Returns:
+            True if update was successful, False otherwise
+        """
+        try:
+            new_criteria.validate()
+            config = self.get_config()
+            config.user_criteria = new_criteria
+            return self._save_config(config)
+        except Exception as e:
+            logger.error(f"Error updating user criteria: {e}")
+            return False
+
+    def _save_config(self, config: Configuration) -> bool:
+        """Save configuration to file."""
+        try:
+            if os.path.exists(self.config_path):
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                backup_path = f"{self.config_path}.backup_{timestamp}"
+                shutil.copy2(self.config_path, backup_path)
+
+            config_dict = self._config_to_dict(config)
+            with open(self.config_path, "w", encoding="utf-8") as f:
+                yaml.dump(config_dict, f, default_flow_style=False, sort_keys=False)
+
+            self._config = None
+            self.load_config()
+            return True
+        except Exception as e:
+            logger.error(f"Error saving configuration: {e}")
+            return False
+
+    def _config_to_dict(self, config: Configuration) -> dict:
+        """Convert Configuration object to dictionary for YAML serialization."""
+        config_dict = {
+            "rss_feeds": config.rss_feeds,
+            "polling_interval": config.polling_interval,
+            "max_concurrent_feeds": config.max_concurrent_feeds,
+            "max_deal_age_hours": config.max_deal_age_hours,
+            "user_criteria": {
+                "prompt_template_path": config.user_criteria.prompt_template_path,
+                "max_price": config.user_criteria.max_price,
+                "min_discount_percentage": config.user_criteria.min_discount_percentage,
+                "categories": config.user_criteria.categories,
+                "keywords": config.user_criteria.keywords,
+                "min_authenticity_score": config.user_criteria.min_authenticity_score,
+            },
+            "llm_provider": {
+                "type": config.llm_provider.type,
+                "local": config.llm_provider.local,
+                "api": config.llm_provider.api,
+            },
+            "messaging_platform": {
+                "type": config.messaging_platform.type,
+                "telegram": config.messaging_platform.telegram,
+                "whatsapp": config.messaging_platform.whatsapp,
+                "discord": config.messaging_platform.discord,
+                "slack": config.messaging_platform.slack,
+            },
+        }
+        if config.dynamic_feeds is not None:
+            config_dict["dynamic_feeds"] = config.dynamic_feeds
+        if config.telegram_bot is not None:
+            config_dict["telegram_bot"] = {
+                "enabled": config.telegram_bot.enabled,
+                "bot_token": config.telegram_bot.bot_token,
+                "authorized_users": config.telegram_bot.authorized_users,
+                "max_commands_per_minute": config.telegram_bot.max_commands_per_minute,
+                "max_commands_per_user_per_minute": config.telegram_bot.max_commands_per_user_per_minute,
+            }
+        return config_dict

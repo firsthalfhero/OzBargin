@@ -78,6 +78,7 @@ class BotCommand:
             "list_feeds",
             "feed_status",
             "help",
+            "criteria",
         ]
         return (
             self.command in valid_commands
