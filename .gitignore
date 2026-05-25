@@ -57,5 +57,8 @@ logs/seen_deals.json
 # screenshots
 screenshots/*
 
+# Docker backups (contain secrets!)
+docker_backup_*/
+
 # remove the logs
 *log.*
